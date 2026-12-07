@@ -25,7 +25,13 @@
 
     "$injectTopics-note": "Topics whose @@inject directives inject-docs refreshes when it is given no topics. Relative to --out, like tokenTopics.",
     "injectTopics": [
-      "Docs/backend-integration-laravel.md"
+      "Docs/backend-integration-aspnet-core.md",
+      "Docs/backend-integration-java-spring-boot.md",
+      "Docs/backend-integration-nextjs.md",
+      "Docs/backend-integration-nodejs-express.md",
+      "Docs/backend-integration-php-laravel.md",
+      "Docs/backend-integration-python-django.md",
+      "Docs/backend-integration-python-fastapi.md"
     ],
 
     "$subfolder-note": "Inside a product's docs folder.",
