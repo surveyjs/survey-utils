@@ -85,7 +85,11 @@ ${presetFolders()}
             survey-utils generate-doc library-site --path .../survey-library --out .../${paths().site.repo}
             survey-utils generate-doc creator-site --path .../survey-creator --out .../${paths().site.repo}
 
-  library-build             The artifacts shipped inside the survey-core npm package:
+          Every -site preset then refreshes the @@inject topics of that repo, as inject-docs does
+          with no topics named (see inject-docs below), so it needs the network. That runs only
+          when the product's docs were written; a failed refresh writes no topic and exits 1.
+
+  library-build            The artifacts shipped inside the survey-core npm package:
                             llms.txt (copied from survey-utils' static/llms.txt) and
                             surveyjs_definition.json in <out>, and survey-json-authoring.md
                             in <out>/${llmGuideDir()}.
@@ -206,8 +210,8 @@ survey-utils inject-docs [topic...] [--out <dir>] [--check]
   inject-markdown. The directives survive the rewrite, each closed by an @@inject-end marker,
   so re-running is how a topic tracks its sources. It needs the network for the permalinks.
 
-  It is a command of its own, not part of a -site preset: these topics depend on no product
-  build, only on the content repo and the repos it quotes.
+  Every -site preset runs it too, with the default topics, after its own docs. Run it on its own
+  to refresh named topics, or with --check, which the presets do not take.
 
   [topic...]                The topics to refresh, resolved against --out the way an entry is
                             resolved against --path: name them relative to the content repo
@@ -447,13 +451,14 @@ function loadDocBundle(args: DocArgs, root: string): SurveyBundle | null {
  * Generator and the Dashboard are documented AST/JSDoc only, so the schema and the LLM guide --
  * both generated from survey-core's Serializer -- have no place in their presets. Their -build
  * presets have nothing to ship and do nothing; their -site presets emit only classes.json,
- * pmes.json and the Markdown API reference.
+ * pmes.json and the Markdown API reference. Every -site preset then refreshes the content repo's
+ * @@inject topics: see runPreset.
  */
 const PRESETS = [
   "library-build", "library-site", "creator-build", "creator-site", "pdf-build", "pdf-site",
   "analytics-build", "analytics-site"
 ] as const;
-type Preset = (typeof PRESETS)[number];
+export type Preset = (typeof PRESETS)[number];
 
 function isPreset(name: string): name is Preset {
   return (PRESETS as readonly string[]).indexOf(name) >= 0;
@@ -465,7 +470,7 @@ function presetParts(preset: Preset): { product: string; mode: "build" | "site" 
   return { product: preset.substring(0, dash), mode: preset.substring(dash + 1) as "build" | "site" };
 }
 
-interface PresetArgs {
+export interface PresetArgs {
   path?: string;
   out?: string;
 }
@@ -541,12 +546,23 @@ function presetOut(
     return { out: path.resolve(root, !!args.out ? args.out : docOut(product, root)) };
   }
   // The content root is kept alongside the product's folder in it: the docs go in DocsLibrary,
-  // but the topics whose token tables are filled are siblings of it, not inside it.
+  // but the topics the preset also fills -- token tables, @@inject sections -- are siblings of
+  // it, not inside it.
   const content = siteRoot(args.out);
   return { out: path.join(content, siteDocsDir(product)), content: content };
 }
 
-function runPreset(preset: Preset, args: PresetArgs): number {
+/**
+ * Run a preset. Resolves to the exit code.
+ *
+ * Every -site preset ends by refreshing the @@inject topics of the content repo it wrote to --
+ * paths.json's 'site.injectTopics', the way inject-docs does with no topics named -- so a site
+ * publish cannot forget them. They are refreshed in the same content root as the product's docs,
+ * and only once those succeeded: a failed product step is rerun anyway, and the rerun refreshes
+ * them. A failed refresh fails the preset, but the product's docs are already written; the
+ * refresh itself is all or nothing and writes no topic.
+ */
+export async function runPreset(preset: Preset, args: PresetArgs): Promise<number> {
   const { product, mode } = presetParts(preset);
   const root = docRoot(product, args.path);
   const { out, content } = presetOut(product, mode, args, root);
@@ -556,9 +572,12 @@ function runPreset(preset: Preset, args: PresetArgs): number {
     `${preset}: ${entries.map((entry) => path.relative(root, entry)).join(", ")} (under ${root}, out ${out})`
   );
 
-  return product === SERIALIZER_PRODUCT
+  const code = product === SERIALIZER_PRODUCT
     ? runLibraryPreset(mode, args, root, entries, out, docProduct, content)
     : runBundlelessPreset(preset, mode, entries, out, docProduct, root);
+  if (code !== 0 || mode !== "site") return code;
+  console.log(`${preset}: refreshing the @@inject topics (site.injectTopics in ${PATHS_FILE})`);
+  return runInjectDocs({ topics: [], out: content });
 }
 
 /**
@@ -759,7 +778,8 @@ async function main(): Promise<void> {
     if (command === "generate-doc") {
       const rest = argv.slice(1);
       if (isPreset(rest[0])) {
-        process.exit(runPreset(rest[0], parsePresetArgs(rest.slice(1))));
+        // Awaited before exiting: a -site preset ends by fetching the @@inject permalinks.
+        process.exit(await runPreset(rest[0], parsePresetArgs(rest.slice(1))));
       }
       process.exit(generateDoc(parseDocArgs(rest)));
     }

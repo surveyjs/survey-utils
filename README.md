@@ -159,7 +159,7 @@ Presets generate a fixed set of files for package builds or site publishing. The
 # Generate files for the survey-core package in its build folder
 survey-utils generate-doc library-build --path ../survey-library --out packages/survey-core/build
 
-# Generate library site docs and update design-token tables
+# Generate library site docs, update design-token tables, and refresh injected topics
 survey-utils generate-doc library-site --path ../survey-library --out ../surveyjs-site-data
 
 # Generate Creator site docs in the same content repository
@@ -181,6 +181,7 @@ survey-utils generate-doc creator-site --path ../survey-creator --out ../surveyj
 - For `-site`, pass the content repository root (`surveyjs-site-data`). The preset chooses the product folder inside it.
 - Build `survey-core` before running either library preset.
 - `library-site` also updates the design-token topics under the content repository root.
+- Every `-site` preset then refreshes the [injected topics](#injected-topics) under the content repository root, so it needs network access. The refresh runs only after the product's files are written. If it fails, no topic is written and the preset exits with `1`.
 
 ### Design-Token Tables
 
@@ -204,7 +205,7 @@ Mark each table with a `<div>` whose ID filters token names:
 
 ### Injected Topics
 
-Some site topics are assembled from `@@inject` directives: sections of shared Markdown files in `DocsShared`, and line ranges of GitHub permalinks to sample code. `inject-docs` fills them with [inject-markdown](https://github.com/streetsidesoftware/inject-markdown). It is a separate command and is not part of any `-site` preset.
+Some site topics are assembled from `@@inject` directives: sections of shared Markdown files in `DocsShared`, and line ranges of GitHub permalinks to sample code. `inject-docs` fills them with [inject-markdown](https://github.com/streetsidesoftware/inject-markdown). Every `-site` preset also refreshes the default topics after its own files. Run `inject-docs` on its own to refresh specific topics or to check them with `--check`.
 
 ```markdown
 <!--- @@inject: ../DocsShared/backend-integration-common.md#heading=Save%20Responses --->
