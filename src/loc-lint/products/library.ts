@@ -61,10 +61,55 @@ function collectLocalizationNames(bundlePath: string): Set<string> {
   return names;
 }
 
+/** The parts of a `FunctionFactory` registration the resolver reads. */
+export interface FunctionRegistrationInfo {
+  name: string;
+  parameters?: Array<{ name: string }>;
+}
+
+/**
+ * The `expressionFunctions` section of survey-core's english.ts holds the built-in
+ * function descriptions. `FunctionFactory` builds the keys at runtime
+ * (`"expressionFunctions." + name`), so no literal reaches them:
+ *   expressionFunctions.<name>.description     -- used while <name> is registered;
+ *   expressionFunctions.<name>.params.<param>  -- used while <name> has a parameter <param>.
+ * Any other key under the namespace is dead, so a renamed function or parameter is reported.
+ *
+ * A Map, not `FunctionFactory.hasFunction()`: that reads a plain object, so
+ * `constructor` or `toString` would count as registered.
+ */
+export function expressionFunctionsResolver(registrations: Array<FunctionRegistrationInfo>): KeyResolver {
+  const functions = new Map<string, Set<string>>();
+  registrations.forEach((reg) => {
+    if (!reg || typeof reg.name !== "string") return;
+    const params = functions.get(reg.name) || new Set<string>();
+    (reg.parameters || []).forEach((param) => {
+      if (!!param && typeof param.name === "string") params.add(param.name);
+    });
+    functions.set(reg.name, params);
+  });
+  return (_path, segments) => {
+    const params = functions.get(segments[1]);
+    if (!params) return false;
+    if (segments.length === 3) return segments[2] === "description";
+    if (segments.length === 4) return segments[2] === "params" && params.has(segments[3]);
+    return false;
+  };
+}
+
+/** The bundle's registrations; none in a build before `getRegistrations()` (v3.0.3). */
+function collectFunctionRegistrations(bundlePath: string): Array<FunctionRegistrationInfo> {
+  const factory = requireBundle(bundlePath, buildHint).FunctionFactory;
+  const instance = !!factory && factory.Instance;
+  if (!instance || typeof instance.getRegistrations !== "function") return [];
+  return instance.getRegistrations();
+}
+
 export function createLibraryProduct(root?: string): LocLintProduct {
   const repo = productRoot(REPO, root);
   const pkg = (name: string, ...rest: Array<string>) => path.join(repo, "packages", name, ...rest);
-  const localizationNames = collectLocalizationNames(pkg("survey-core", "build", "survey.core.js"));
+  const bundlePath = pkg("survey-core", "build", "survey.core.js");
+  const localizationNames = collectLocalizationNames(bundlePath);
 
   // Flat keys: the whole key is one segment, so a single catch-all resolver
   // handles the entire table.
@@ -85,7 +130,10 @@ export function createLibraryProduct(root?: string): LocLintProduct {
     ],
     sourceExtensions: [".ts", ".tsx", ".vue", ".html"],
     skipDirs: ["localization", "node_modules", "build", "tests"],
-    resolvers: { "*": anyKey },
+    resolvers: {
+      "*": anyKey,
+      expressionFunctions: expressionFunctionsResolver(collectFunctionRegistrations(bundlePath)),
+    },
     allowlist: readAllowlist(PRODUCT),
     allowlistFile: allowlistPath(PRODUCT),
   };

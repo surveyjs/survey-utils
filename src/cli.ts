@@ -192,7 +192,7 @@ survey-utils check-strings [product] [--list-dead] [--path <dir>]
                             with it. The locale file, the source roots and the built bundle
                             are all found under it.
 
-survey-utils translate <product> [--key <key>] [--path <dir>]
+survey-utils translate <product> [--key <key>] [--path <dir>] [--library-path <dir>]
 
   <product>                 ${translateProducts.join(" | ")}
 
@@ -200,6 +200,10 @@ survey-utils translate <product> [--key <key>] [--path <dir>]
                             from TRANSLATION_API_KEY (environment or .env); --key wins.
   --path <dir>              Repo root of the product. The product's localization folder is
                             joined onto it (library -> packages/survey-core/src/localization).
+  --library-path <dir>      creator only: root of the survey-library checkout whose
+                            survey-core english.ts holds the "expressionFunctions" section the
+                            creator translates (library leaves that section out). Default: the
+                            survey-library folder next to the creator's repo root.
 
 survey-utils inject-docs [topic...] [--out <dir>] [--check]
 
