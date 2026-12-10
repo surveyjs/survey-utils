@@ -153,8 +153,9 @@ function resolveTopics(root: string, named: string[]): Topic[] {
  * overwrites the last good content, and a failed run never leaves the content repo half-updated.
  * `--check` stops after the first phase and reports the topics that are out of date.
  *
- * It is a command of its own rather than part of a -site preset: these topics depend on no
- * product build, only on the content repo itself and the external repos it quotes.
+ * Every -site preset calls it with no topics after writing its own docs, so a site publish
+ * cannot forget these topics. The inject-docs command calls it too: for named topics, and for
+ * --check, which the presets do not take.
  *
  * Resolves to the exit code: 1 when anything failed, or under --check when anything is stale.
  */
