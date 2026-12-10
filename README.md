@@ -56,7 +56,17 @@ To use the CLI in another project's npm scripts, add `survey-utils` as a develop
 ```bash
 survey-utils translate library --path ../survey-library # Translate Form Library strings
 survey-utils translate creator-presets --path ../survey-creator # Translate Creator UI presets
+survey-utils translate creator --path ../survey-creator --library-path ../survey-library # Translate Creator strings
 ```
+
+### Function Descriptions (`expressionFunctions`)
+
+survey-core's `english.ts` holds the built-in expression function descriptions in its `expressionFunctions` section. Their translations live in Survey Creator only:
+
+- `translate library` leaves `expressionFunctions` out, so survey-core's locale files never get it. The command removes the section from any locale file that has it.
+- `translate creator` appends survey-core's `expressionFunctions` section, with its comments, to the creator's English as its last key. A `[Do not translate]` marker works there as in any `english.ts`.
+- `--library-path <dir>` (creator only) is the root of the survey-library checkout. Without it, `translate` uses the `survey-library` folder beside the creator repository root.
+- `translate creator` fails before writing any file in three cases: survey-core's `english.ts` is missing, it has no `expressionFunctions` section, or the creator's own `english.ts` has an `expressionFunctions` key.
 
 ### API Key
 
@@ -96,6 +106,7 @@ survey-utils check-strings creator --list-dead # Check Creator and list known de
 - With `--path`, name exactly one product.
 - Build `survey-core` before checking `library`, and `survey-creator-core` before checking `creator`. These checks read registries from the built bundles. Analytics needs no build.
 - A string counts as used if its key appears as a TypeScript string literal, a product resolver finds it in a registry, or an [allowlist](#allowlists) lists its dynamic lookup. Source comments do not count as uses.
+- `library` resolves survey-core's `expressionFunctions` keys from the bundle's `FunctionFactory` registrations. `expressionFunctions.<name>.description` counts as used while a function named `<name>` is registered. `expressionFunctions.<name>.params.<param>` counts as used while that function has a parameter named `<param>`. Any other key in the section is unused, so a renamed function or parameter is reported.
 - The check exits with code `1` for new unused strings, allowlist entries that no longer apply, or dynamic namespaces without a resolver.
 - Known unused strings are reported but do not fail the check.
 

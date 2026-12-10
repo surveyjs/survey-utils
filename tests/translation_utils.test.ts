@@ -1,5 +1,15 @@
-import { ICommentInfo, IStringToTranslate, LocalizationUtils } from "../src/localization-utils";
-import { test, expect } from '@jest/globals';
+import { ICommentInfo, IStringToTranslate, LocalizationUtils, setTranslationKey } from "../src/localization-utils";
+import { test, expect, jest, describe, afterEach, afterAll } from '@jest/globals';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "fs";
+import { tmpdir } from "os";
+import { dirname, join, resolve } from "path";
+import { EnglishSourceError, getEnglishSource, translateFiles } from "../src/index";
+import { getTranslateOptions, libraryRootForCreator, parseArgs, runTranslate, TranslateUsageError } from "../src/translate";
+
+// .env holds the real Azure key and localization-utils loads it at import. translateFiles()
+// creates its own LocalizationUtils, so only a prototype spy keeps every test off the network.
+const translateStringsSpy = jest.spyOn(LocalizationUtils.prototype, "translateStrings")
+  .mockImplementation(() => { throw new Error("network"); });
 
 test("Check page adorner css on drag over", (): any => {
     const utils = new LocalizationUtils();
@@ -656,4 +666,324 @@ export var loc = {
 };
 setupLocale({ localeCode: "fr", strings: loc });
 `);
+});
+
+// survey-core's expressionFunctions: left out by the library, translated by the creator.
+
+const coreEnglishText = `export var englishStrings = {
+  // [Do not translate] Placeholder symbol.
+  maskPlaceholder: "_",
+  completeText: "Complete",
+  expressionFunctions: {
+    age: {
+      description: "Calculates the number of full years since a birth date.",
+      params: {
+        birthdate: "The date of birth."
+      }
+    },
+    iif: {
+      // [Do not translate] Code.
+      description: "iif(cond, a, b)",
+      params: {
+        condition: "A condition.",
+        valueIfTrue: "The value if true."
+      }
+    }
+  }
+};
+`;
+const creatorEnglishText = `export var enStrings = {
+  ed: {
+    save: "Save",
+    cancel: "Cancel"
+  }
+};
+`;
+const germanText = `export var germanTranslation = {
+  ed: {
+    save: "Speichern",
+    // [Auto-translated] "Cancel"
+    cancel: "Abbrechen"
+  }
+};
+
+setupLocale({ localeCode: "de", strings: germanTranslation });
+`;
+const creatorLocalization = "packages/survey-creator-core/src/localization";
+const coreLocalization = "packages/survey-core/src/localization";
+
+const tempRoots: Array<string> = [];
+afterAll(() => {
+  tempRoots.forEach(dir => rmSync(dir, { recursive: true, force: true }));
+});
+function writeText(file: string, text: string): void {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text, "utf8");
+}
+/** `<tmp>/survey-creator` and `<tmp>/survey-library`, the layout of a local checkout. */
+function makeCheckouts(files: { creatorEnglish?: string, coreEnglish?: string | null, german?: string, coreFrench?: string } = {}) {
+  const root = mkdtempSync(join(tmpdir(), "survey-utils-ef-"));
+  tempRoots.push(root);
+  const creatorRoot = join(root, "survey-creator");
+  const libraryRoot = join(root, "survey-library");
+  const creatorDir = join(creatorRoot, creatorLocalization);
+  const coreDir = join(libraryRoot, coreLocalization);
+  writeText(join(creatorDir, "english.ts"), files.creatorEnglish ?? creatorEnglishText);
+  writeText(join(creatorDir, "german.ts"), files.german ?? germanText);
+  if (files.coreEnglish !== null) writeText(join(coreDir, "english.ts"), files.coreEnglish ?? coreEnglishText);
+  if (files.coreFrench !== undefined) writeText(join(coreDir, "french.ts"), files.coreFrench);
+  return { root, creatorRoot, libraryRoot, creatorDir, coreDir };
+}
+/** Every file under `dir`, path -> text, to check a failed run wrote nothing. */
+function snapshot(dir: string): Record<string, string> {
+  const res: Record<string, string> = {};
+  const walk = (current: string) => readdirSync(current).forEach(name => {
+    const file = join(current, name);
+    if (statSync(file).isDirectory()) walk(file);
+    else res[file] = readFileSync(file, "utf8");
+  });
+  walk(dir);
+  return res;
+}
+/** A translator that answers at once with `<text>-<locale>`, for the duration of one test. */
+function fakeTranslator(): void {
+  translateStringsSpy.mockImplementation((locale: string, strings: IStringToTranslate[], onComplete: () => void) => {
+    strings.forEach(item => { item.translation = item.text + "-" + locale; });
+    onComplete();
+  });
+}
+const consoleSpies: Array<{ mockRestore(): void }> = [];
+function silenceConsole(): { errors: Array<string> } {
+  const res = { errors: <Array<string>>[] };
+  consoleSpies.push(jest.spyOn(console, "log").mockImplementation(() => { }));
+  consoleSpies.push(jest.spyOn(console, "error").mockImplementation((msg: any) => { res.errors.push(String(msg)); }));
+  return res;
+}
+afterEach(() => {
+  // The guard stays for the whole file; only a test's fake translator is undone.
+  translateStringsSpy.mockImplementation(() => { throw new Error("network"); });
+  setTranslationKey("");
+  consoleSpies.splice(0).forEach(spy => spy.mockRestore());
+});
+
+test("library: expressionFunctions is not offered for translation and is removed from a locale file", () => {
+  const { libraryRoot, coreDir } = makeCheckouts();
+  const options = getTranslateOptions("library", libraryRoot);
+  expect(options).toEqual({ excludeKeys: ["expressionFunctions"] });
+  const english = getEnglishSource(coreDir, options);
+  expect(Object.keys(english.json)).toEqual(["maskPlaceholder", "completeText"]);
+  expect(english.comments.map(c => c.key)).toEqual(["maskPlaceholder"]);
+
+  const french = `export var frenchSurveyStrings = {
+  completeText: "Terminer",
+  expressionFunctions: {
+    age: {
+      description: "Calcule l'âge."
+    }
+  }
+};
+setupLocale({ localeCode: "fr", strings: frenchSurveyStrings });
+`;
+  const utils = new LocalizationUtils();
+  expect(utils.getStringsToTranslate(french, english.json, english.comments)).toEqual([]);
+  expect(utils.updateTranslatedText(french, english.json)).toEqual(`export var frenchSurveyStrings = {
+  completeText: "Terminer"
+};
+setupLocale({ localeCode: "fr", strings: frenchSurveyStrings });
+`);
+});
+
+test("library: translateFiles removes expressionFunctions from a locale file without a request", () => {
+  const { libraryRoot, coreDir } = makeCheckouts({ coreFrench: `export var frenchSurveyStrings = {
+  maskPlaceholder: "_",
+  completeText: "Terminer",
+  expressionFunctions: {
+    age: {
+      description: "Calcule l'âge."
+    }
+  }
+};
+setupLocale({ localeCode: "fr", strings: frenchSurveyStrings });
+` });
+  silenceConsole();
+  translateFiles(coreDir, getTranslateOptions("library", libraryRoot));
+  expect(readFileSync(join(coreDir, "french.ts"), "utf8")).not.toContain("expressionFunctions");
+  expect(readFileSync(join(coreDir, "english.ts"), "utf8")).toEqual(coreEnglishText);
+});
+
+test("creator: survey-core's expressionFunctions is merged last, with only its own comments", () => {
+  const { creatorRoot, creatorDir, libraryRoot } = makeCheckouts();
+  const options = getTranslateOptions("creator", creatorRoot);
+  expect(options).toEqual({
+    extraSection: { file: join(libraryRoot, coreLocalization, "english.ts"), key: "expressionFunctions" }
+  });
+  const english = getEnglishSource(creatorDir, options);
+  expect(Object.keys(english.json)).toEqual(["ed", "expressionFunctions"]);
+  expect(english.json.expressionFunctions.age.params.birthdate).toEqual("The date of birth.");
+  // The [Do not translate] marker comes along under its key path; maskPlaceholder's does not.
+  expect(english.comments).toEqual([
+    { key: "expressionFunctions.iif.description", comment: "[Do not translate] Code.", position: "top" }
+  ]);
+
+  const strings = new LocalizationUtils().getStringsToTranslate(germanText, english.json, english.comments);
+  expect(strings).toEqual([
+    { text: "Calculates the number of full years since a birth date.", keys: ["expressionFunctions.age.description"] },
+    { text: "The date of birth.", keys: ["expressionFunctions.age.params.birthdate"] },
+    { text: "A condition.", keys: ["expressionFunctions.iif.params.condition"] },
+    { text: "The value if true.", keys: ["expressionFunctions.iif.params.valueIfTrue"] }
+  ]);
+});
+
+test("creator: translated expressionFunctions get [Auto-translated] comments; a second pass finds nothing", () => {
+  const { creatorRoot, creatorDir } = makeCheckouts();
+  const english = getEnglishSource(creatorDir, getTranslateOptions("creator", creatorRoot));
+  const utils = new LocalizationUtils();
+  utils.translateStrings = (locale: string, strings: IStringToTranslate[], onComplete: () => void) => {
+    strings.forEach(item => { item.translation = item.text + "-" + locale; });
+    onComplete();
+  };
+  let res = "";
+  utils.translateText(germanText, english.json, (text: string) => { res = text; }, "german.ts", english.comments);
+  expect(res).toEqual(`export var germanTranslation = {
+  ed: {
+    // "Save"
+    save: "Speichern",
+    // [Auto-translated] "Cancel"
+    cancel: "Abbrechen"
+  },
+  expressionFunctions: {
+    age: {
+      // [Auto-translated] "Calculates the number of full years since a birth date."
+      description: "Calculates the number of full years since a birth date.-de",
+      params: {
+        // [Auto-translated] "The date of birth."
+        birthdate: "The date of birth.-de"
+      }
+    },
+    iif: {
+      params: {
+        // [Auto-translated] "A condition."
+        condition: "A condition.-de",
+        // [Auto-translated] "The value if true."
+        valueIfTrue: "The value if true.-de"
+      }
+    }
+  }
+};
+
+setupLocale({ localeCode: "de", strings: germanTranslation });
+`);
+  expect(utils.getStringsToTranslate(res, english.json, english.comments)).toEqual([]);
+});
+
+test("creator: an up-to-date translation is kept, a stale one is offered again, a manual one is kept", () => {
+  const { creatorRoot, creatorDir } = makeCheckouts();
+  const english = getEnglishSource(creatorDir, getTranslateOptions("creator", creatorRoot));
+  const german = `export var germanTranslation = {
+  ed: {
+    save: "Speichern",
+    cancel: "Abbrechen"
+  },
+  expressionFunctions: {
+    age: {
+      // [Auto-translated] "Calculates the number of full years since a birth date."
+      description: "Berechnet das Alter.",
+      params: {
+        // [Auto-translated] "The old date of birth."
+        birthdate: "Das alte Geburtsdatum."
+      }
+    },
+    iif: {
+      params: {
+        condition: "Eine Bedingung (manuell).",
+        valueIfTrue: "Der Wert, wenn wahr."
+      }
+    }
+  }
+};
+setupLocale({ localeCode: "de", strings: germanTranslation });
+`;
+  expect(new LocalizationUtils().getStringsToTranslate(german, english.json, english.comments)).toEqual([
+    { text: "The date of birth.", keys: ["expressionFunctions.age.params.birthdate"] }
+  ]);
+});
+
+test("creator: translateFiles writes the section into the locale files, not into english.ts", () => {
+  const { creatorRoot, creatorDir } = makeCheckouts();
+  silenceConsole();
+  fakeTranslator();
+  translateFiles(creatorDir, getTranslateOptions("creator", creatorRoot));
+  const german = readFileSync(join(creatorDir, "german.ts"), "utf8");
+  expect(german).toContain(`    age: {
+      // [Auto-translated] "Calculates the number of full years since a birth date."
+      description: "Calculates the number of full years since a birth date.-de",`);
+  expect(readFileSync(join(creatorDir, "english.ts"), "utf8")).toEqual(creatorEnglishText);
+});
+
+describe("creator: the run fails and writes nothing", () => {
+  const cases: Array<[string, { creatorEnglish?: string, coreEnglish?: string | null }, RegExp]> = [
+    ["survey-core's english.ts is missing", { coreEnglish: null }, /survey-core's english\.ts not found: .*\n.*--library-path/],
+    ["the section is missing", { coreEnglish: `export var englishStrings = {\n  completeText: "Complete"\n};\n` },
+      /has no "expressionFunctions" section/],
+    ["the section is empty", { coreEnglish: `export var englishStrings = {\n  expressionFunctions: {}\n};\n` },
+      /has no "expressionFunctions" section/],
+    ["the section is not an object", { coreEnglish: `export var englishStrings = {\n  expressionFunctions: "x"\n};\n` },
+      /has no "expressionFunctions" section/],
+    ["the creator's english.ts has the key", {
+      creatorEnglish: `export var enStrings = {\n  ed: { save: "Save" },\n  expressionFunctions: { age: { description: "Age" } }\n};\n`
+    }, /english\.ts has a "expressionFunctions" key/],
+  ];
+  cases.forEach(([name, files, message]) => {
+    test(name, () => {
+      const { root, creatorRoot } = makeCheckouts(files);
+      const before = snapshot(root);
+      const console = silenceConsole();
+      fakeTranslator();
+      setTranslationKey("test-key");
+      expect(runTranslate(["creator", "--path", creatorRoot])).toBe(1);
+      expect(console.errors.join("\n")).toMatch(message);
+      expect(snapshot(root)).toEqual(before);
+    });
+  });
+  test("getEnglishSource throws EnglishSourceError for a missing extra file", () => {
+    const { creatorDir, root } = makeCheckouts();
+    expect(() => getEnglishSource(creatorDir, { extraSection: { file: join(root, "none.ts"), key: "expressionFunctions" } }))
+      .toThrow(EnglishSourceError);
+  });
+});
+
+test("--library-path is parsed, and is for the creator only", () => {
+  expect(parseArgs(["creator", "--path", "a", "--library-path", "b"]))
+    .toEqual({ product: "creator", path: "a", libraryPath: "b" });
+  expect(() => parseArgs(["creator", "--library-path"])).toThrow(/--library-path needs a value/);
+  expect(() => parseArgs(["library", "--library-path", "b"])).toThrow(TranslateUsageError);
+  expect(() => parseArgs(["analytics", "--library-path", "b"])).toThrow(/creator only/);
+});
+
+test("the survey-library checkout defaults to the creator root's sibling, resolved first", () => {
+  const base = resolve(tmpdir(), "checkouts");
+  expect(libraryRootForCreator(join(base, "survey-creator"))).toEqual(join(base, "survey-library"));
+  // The creator's own script runs from packages/survey-creator-core with --path ../..: dirname("../..") is "..".
+  expect(libraryRootForCreator("../..")).toEqual(join(dirname(resolve("../..")), "survey-library"));
+  expect(libraryRootForCreator(join(base, "survey-creator"), "lib")).toEqual(resolve("lib"));
+});
+
+test("runTranslate finds survey-library next to a relative --path, and --library-path overrides it", () => {
+  const { creatorRoot, creatorDir, libraryRoot } = makeCheckouts();
+  const cwd = process.cwd();
+  silenceConsole();
+  fakeTranslator();
+  setTranslationKey("test-key");
+  try {
+    process.chdir(join(creatorRoot, "packages", "survey-creator-core"));
+    expect(runTranslate(["creator", "--path", "../.."])).toBe(0);
+  } finally {
+    process.chdir(cwd);
+  }
+  expect(readFileSync(join(creatorDir, "german.ts"), "utf8")).toContain("expressionFunctions");
+
+  const other = makeCheckouts({ coreEnglish: null });
+  expect(existsSync(join(other.libraryRoot, coreLocalization, "english.ts"))).toBe(false);
+  expect(runTranslate(["creator", "--path", other.creatorRoot, "--library-path", libraryRoot])).toBe(0);
+  expect(readFileSync(join(other.creatorDir, "german.ts"), "utf8")).toContain("expressionFunctions");
 });

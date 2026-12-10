@@ -5,6 +5,7 @@ import { collectDynamicNamespaces, collectStringLiterals } from "../src/loc-lint
 import { deadStrings, dynamicStrings, formatErrors, formatSummary } from "../src/loc-lint/run";
 import { products, resolveProductName } from "../src/loc-lint";
 import { LocLintConfig, LocLintProduct } from "../src/loc-lint/types";
+import { expressionFunctionsResolver } from "../src/loc-lint/products/library";
 
 const emptyConfig: LocLintConfig = { resolvers: {}, allowlist: {} };
 
@@ -262,4 +263,43 @@ test("a new unused string fails the build even when the baseline is clean", () =
   const result = analyze([{ path: "ed.brandNew", line: 9 }], new Set(), product);
   expect(formatErrors(product, result)).toContain("ed.brandNew  (english.ts:9)");
   expect(formatErrors(product, result)).toContain("1 NEW localization string(s)");
+});
+
+test("the expressionFunctions resolver vouches for registered functions and parameters only", () => {
+  const resolver = expressionFunctionsResolver([
+    { name: "age", parameters: [{ name: "birthdate" }] },
+    { name: "iif", parameters: [{ name: "condition" }, { name: "valueIfTrue" }] },
+    { name: "today" },
+  ]);
+  const config: LocLintConfig = { resolvers: { "*": () => false, expressionFunctions: resolver }, allowlist: {} };
+  const evidence = (key: string) => getEvidence(key, new Set(), config);
+  // A registered function and a registered parameter.
+  expect(evidence("expressionFunctions.age.description")).toBe("resolver");
+  expect(evidence("expressionFunctions.today.description")).toBe("resolver");
+  expect(evidence("expressionFunctions.age.params.birthdate")).toBe("resolver");
+  expect(evidence("expressionFunctions.iif.params.valueIfTrue")).toBe("resolver");
+  // An unknown function, an unknown parameter (a renamed one is reported).
+  expect(evidence("expressionFunctions.ageOld.description")).toBeNull();
+  expect(evidence("expressionFunctions.age.params.dateOfBirth")).toBeNull();
+  expect(evidence("expressionFunctions.today.params.date")).toBeNull();
+  // Object.prototype members are not functions.
+  expect(evidence("expressionFunctions.constructor.description")).toBeNull();
+  expect(evidence("expressionFunctions.toString.description")).toBeNull();
+  expect(evidence("expressionFunctions.__proto__.description")).toBeNull();
+  // Any other shape under the namespace.
+  expect(evidence("expressionFunctions.age.title")).toBeNull();
+  expect(evidence("expressionFunctions.age.params")).toBeNull();
+  expect(evidence("expressionFunctions.age.birthdate.description")).toBeNull();
+  expect(evidence("expressionFunctions.age.params.birthdate.extra")).toBeNull();
+  expect(evidence("expressionFunctions.age")).toBeNull();
+});
+
+test("the expressionFunctions resolver clears the dynamic namespace", () => {
+  const keys = [{ path: "expressionFunctions.age.description", line: 1 }];
+  const literals = new Set(["expressionFunctions."]);
+  expect(analyze(keys, literals, emptyConfig).unresolvedDynamicNamespaces).toEqual(["expressionFunctions"]);
+  const config: LocLintConfig = { resolvers: { expressionFunctions: expressionFunctionsResolver([{ name: "age" }]) }, allowlist: {} };
+  const res = analyze(keys, literals, config);
+  expect(res.unresolvedDynamicNamespaces).toEqual([]);
+  expect(res.unused).toEqual([]);
 });
