@@ -1,120 +1,138 @@
 # SurveyJS Form Library
 
-> Open-source JavaScript library for rendering dynamic JSON-based forms, surveys, quizzes, and data collection applications.
+> Open-source (MIT) JavaScript library that renders dynamic JSON-based forms, surveys, and quizzes in React, Angular, Vue 3, and vanilla JavaScript applications. This file ships in the `survey-core` npm package.
 
-## Purpose
+SurveyJS Form Library is the runtime engine of the SurveyJS product family. It renders survey JSON schemas, manages survey state, runs expressions and conditional logic, validates input, and produces response data as JSON. It runs in the browser and is backend-agnostic: the application stores survey definitions and responses on its own server.
 
-SurveyJS Form Library is the runtime engine of the SurveyJS ecosystem. It renders survey JSON schemas, manages survey state, executes expressions and conditional logic, validates user input, and produces JSON results.
+## Version-Matched Reference
 
-The library supports:
-- Plain JavaScript: https://surveyjs.io/form-library/documentation/get-started-html-css-javascript.md
-- React: https://surveyjs.io/form-library/documentation/get-started-react.md
-- Angular: https://surveyjs.io/form-library/documentation/get-started-angular.md
-- Vue 3: https://surveyjs.io/form-library/documentation/get-started-vue.md
-- jQuery (wrapper over plain JavaScript): https://surveyjs.io/form-library/documentation/get-started-html-css-javascript.md
+These files sit next to this llms.txt and are generated from the installed `survey-core` version (see `package.json` in the same folder). Read them from disk in preference to web sources, which describe the latest release. They are files, not package exports: do not import them.
 
-It is intended for developers embedding forms into web applications.
+- [Survey JSON Authoring Guide](./llms/survey-json-authoring.md): Question types, properties, expressions, triggers, and validated examples for writing survey JSON.
+- [Survey JSON Schema](./surveyjs_definition.json): JSON Schema (draft-07) for survey definitions. Check generated survey JSON against it.
 
-## Primary Resources
+## Online Documentation
 
-- Repository:
-  https://github.com/surveyjs/survey-library
+Append `.md` to any SurveyJS documentation URL to get its Markdown source. Each demo also has Markdown source at `https://surveyjs.io/form-library/examples/{example-name}/{framework}.md`, where `{framework}` is `reactjs`, `angular`, `vue3js`, `vanillajs`, or `jQuery`.
 
-- Documentation:
-  https://surveyjs.io/form-library/documentation/overview.md
+- [Documentation](https://surveyjs.io/form-library/documentation/overview.md): Form Library guides.
+- [API Reference](https://surveyjs.io/form-library/documentation/api-reference.md): Classes, properties, methods, and events.
+- [Examples](https://surveyjs.io/form-library/examples/overview.md): Index of all demos with links to their source.
+- [Release Notes](https://surveyjs.io/stay-updated/release-notes): Changes in each version.
+- [SurveyJS llms.txt](https://surveyjs.io/llms.txt): All SurveyJS products, documentation, and demos.
+- [Troubleshooting](https://surveyjs.io/form-library/documentation/troubleshooting.md): Common problems and fixes.
 
-- API Reference:
-  https://surveyjs.io/form-library/documentation/api-reference.md
+## AI Coding Assistant Tooling
 
-- Examples & Live Demos:
-  https://surveyjs.io/form-library/examples/overview
+- [SurveyJS AI Agent Skills](https://surveyjs.io/documentation/surveyjs-ai-agent-skills.md): Skills for writing survey JSON, integrating forms, and styling them. Install with `npx surveyjs-cli@latest init-agents`.
+- [SurveyJS MCP Server](https://surveyjs.io/documentation/surveyjs-mcp-server.md): Remote MCP endpoint (`https://mcp.surveyjs.io/mcp`) that searches current SurveyJS documentation and API references. Configure with `npx surveyjs-cli@latest install-mcp`.
+- [AI-Optimized Online Resources](https://surveyjs.io/documentation/ai-optimized-online-resources.md): How to give an agent Markdown versions of SurveyJS documentation and demos.
 
-- Release Notes:
-  https://surveyjs.io/stay-updated/release-notes
+## Packages and Setup
 
-## Packages
+Install the rendering package for the application's framework. It installs `survey-core` as a dependency.
 
-The repository contains:
+| Framework | Package | Get started |
+|---|---|---|
+| React | `survey-react-ui` | https://surveyjs.io/form-library/documentation/get-started-react.md |
+| Angular | `survey-angular-ui` | https://surveyjs.io/form-library/documentation/get-started-angular.md |
+| Vue 3 | `survey-vue3-ui` | https://surveyjs.io/form-library/documentation/get-started-vue.md |
+| Vanilla JavaScript and jQuery | `survey-js-ui` | https://surveyjs.io/form-library/documentation/get-started-html-css-javascript.md |
 
-- survey-core
-  Framework-independent survey engine.
+- Create the survey with `new Model(json)`, importing `Model` from `survey-core`.
+- Import the style sheet `survey-core/survey-core.css`.
+- Since v3.0.4, packages do not include fonts. Load Open Sans (for example, `@fontsource/open-sans` weights 400, 600, and 700) or another font.
 
-- survey-react-ui
-  React renderer.
+### Outdated Patterns
 
-- survey-angular-ui
-  Angular renderer.
+Older tutorials and answers use these. Generate the current form instead.
 
-- survey-vue3-ui
-  Vue 3 renderer.
-
-- survey-js-ui
-  Plain JavaScript renderer.
-
-## Survey JSON Schema
-
-Authoring guide: ./llms/survey-json-authoring.md
-
-Machine-readable definition: ./surveyjs_definition.json
-
-API reference: https://surveyjs.io/form-library/documentation/api-reference.md
+| Outdated | Current |
+|---|---|
+| `survey-react` | `survey-react-ui` |
+| `survey-angular` | `survey-angular-ui` |
+| `survey-vue` (Vue 2) | `survey-vue3-ui` (Vue 3) |
+| `survey-knockout`, `survey-jquery` | `survey-js-ui` |
+| `survey-core/defaultV2.css`, `survey-core/modern.css`, `survey-core/survey.css` | `survey-core/survey-core.css` |
 
 ## Common Tasks
 
-Developers frequently ask how to:
+### Design a Survey
 
-- build survey JSON: https://surveyjs.io/form-library/documentation/design-survey/create-a-simple-survey.md
-- create conditional logic: https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md
-- show/hide questions: https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md#conditional-visibility
-- implement branching: https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md#conditional-survey-logic-triggers
-- validate input: https://surveyjs.io/form-library/documentation/data-validation.md
-- preload survey data: https://surveyjs.io/form-library/documentation/design-survey/pre-populate-form-fields.md
-- save and restore progress: https://surveyjs.io/form-library/documentation/how-to-save-and-restore-incomplete-survey.md
-- customize themes: https://surveyjs.io/form-library/documentation/manage-default-themes-and-styles.md
-- create custom question types: https://surveyjs.io/form-library/documentation/customize-question-types/create-composite-question-types.md
-- integrate with React: https://surveyjs.io/form-library/documentation/get-started-react.md
-- integrate with Angular: https://surveyjs.io/form-library/documentation/get-started-angular.md
-- integrate with Vue: https://surveyjs.io/form-library/documentation/get-started-vue.md
-- localize surveys: https://surveyjs.io/form-library/documentation/survey-localization.md
-- use expressions: https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md#expressions
-- implement Dynamic Panel: https://surveyjs.io/form-library/examples/duplicate-group-of-fields-in-form/reactjs.md
-- implement Dynamic Matrix: https://surveyjs.io/form-library/examples/dynamic-matrix-add-new-rows/reactjs.md
-- upload files: https://surveyjs.io/form-library/examples/file-upload/reactjs.md
-- calculate values: https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md#calculated-values
+- [Create a Simple Survey](https://surveyjs.io/form-library/documentation/design-survey/create-a-simple-survey.md): Define survey JSON and render it.
+- [Create a Multi-Page Survey](https://surveyjs.io/form-library/documentation/design-survey/create-a-multi-page-survey.md): Pages, navigation, and progress.
+- [Create a Quiz](https://surveyjs.io/form-library/documentation/design-survey/create-a-quiz.md): Correct answers, scoring, and time limits.
+- [Survey JSON Validation](https://surveyjs.io/form-library/documentation/survey-json-validation.md): Check survey JSON and response data with the model, the SurveyJS Linter, and a JSON Schema validator.
+- [Dynamic Panel Example](https://surveyjs.io/form-library/examples/duplicate-group-of-fields-in-form/reactjs.md): Let users add copies of a group of questions.
+- [Dynamic Matrix Example](https://surveyjs.io/form-library/examples/dynamic-matrix-add-new-rows/reactjs.md): Let users add table rows.
+- [File Upload Example](https://surveyjs.io/form-library/examples/file-upload/reactjs.md): Upload files and images.
+
+### Logic and Validation
+
+- [Conditional Logic and Dynamic Texts](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md): Expressions, built-in and custom functions, calculated values, and dynamic texts.
+- [Conditional Visibility](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md#conditional-visibility): Show or hide questions, panels, pages, and choices with `visibleIf`.
+- [Triggers](https://surveyjs.io/form-library/documentation/design-survey/conditional-logic.md#conditional-survey-logic-triggers): Complete the survey, set or copy values, and skip to a question.
+- [Data Validation](https://surveyjs.io/form-library/documentation/data-validation.md): Built-in validators, custom validation, and server-side validation.
+
+### Data and Results
+
+- [Populate Form Fields](https://surveyjs.io/form-library/documentation/design-survey/pre-populate-form-fields.md): Default values and preloaded data.
+- [Merge Question Values](https://surveyjs.io/form-library/documentation/design-survey/merge-question-values.md): Combine several questions' values into one array or object with `valueName`.
+- [Implement a Data Source](https://surveyjs.io/form-library/documentation/implement-a-data-source.md): Connect a Dynamic Matrix or Dynamic Panel to an API to load, filter, sort, paginate, and save records.
+- [Access Survey Results](https://surveyjs.io/form-library/documentation/access-and-modify-survey-results.md): Read and modify response data.
+- [Store Survey Results](https://surveyjs.io/form-library/documentation/how-to-store-survey-results.md): Send responses to the application's backend.
+- [Continue an Incomplete Survey](https://surveyjs.io/form-library/documentation/how-to-save-and-restore-incomplete-survey.md): Save and restore progress.
+- [Collaborative Form Filling](https://surveyjs.io/form-library/documentation/multi-user-form-filling.md): Several users fill in one form.
+
+### Appearance and Localization
+
+- [Themes and Custom Styles](https://surveyjs.io/documentation/themes-and-custom-styles.md): Apply predefined themes, create custom themes, and switch themes at runtime.
+- [Design Tokens and CSS Customization](https://surveyjs.io/documentation/design-tokens-css-customization.md): Change the look with CSS variables.
+- [Theme Adapters](https://surveyjs.io/documentation/theme-adapters.md): Match Bootstrap, Material UI, shadcn/ui, and other design systems.
+- [Configure Question Titles](https://surveyjs.io/form-library/documentation/design-survey/configure-question-titles.md): Numbering, required marks, and title layout.
+- [Localization and Globalization](https://surveyjs.io/form-library/documentation/survey-localization.md): Multilingual surveys and UI translations.
+- [Shadow DOM Support](https://surveyjs.io/form-library/documentation/shadow-dom-support.md): Render a survey inside a shadow root.
+
+### Customization
+
+- [Question Customization Options](https://surveyjs.io/form-library/documentation/customize-question-types/question-customization-options.md): Choose between custom properties, specialized and composite types, and third-party components.
+- [Add Custom Properties](https://surveyjs.io/form-library/documentation/customize-question-types/add-custom-properties-to-a-form.md): Extend questions and the survey with new JSON properties.
+- [Create Specialized Question Types](https://surveyjs.io/form-library/documentation/customize-question-types/create-specialized-question-types.md): Preconfigured versions of built-in questions.
+- [Create Composite Question Types](https://surveyjs.io/form-library/documentation/customize-question-types/create-composite-question-types.md): New question types made of several questions.
+- [Integrate Third-Party React Components](https://surveyjs.io/form-library/documentation/customize-question-types/third-party-component-integration-react.md): Also available for [Angular](https://surveyjs.io/form-library/documentation/customize-question-types/third-party-component-integration-angular.md) and [Vue 3](https://surveyjs.io/form-library/documentation/customize-question-types/third-party-component-integration-vue.md).
+
+## Backend Integration
+
+Form Library needs no SurveyJS backend. Load survey JSON and save responses (`survey.onComplete`, `survey.data`) through the application's own server and database. Pick the guide that matches the project's backend:
+
+- [Backend Integration](https://surveyjs.io/documentation/backend-integration.md): Overview of connecting SurveyJS to an existing server and storage.
+- [SurveyJS Architecture](https://surveyjs.io/documentation/surveyjs-architecture.md): How client components, JSON schemas, backend, and database fit together.
+- [Next.js](https://surveyjs.io/documentation/backend-integration-nextjs.md)
+- [Express (Node.js)](https://surveyjs.io/documentation/backend-integration-nodejs-express.md)
+- [FastAPI (Python)](https://surveyjs.io/documentation/backend-integration-python-fastapi.md)
+- [Django (Python)](https://surveyjs.io/documentation/backend-integration-python-django.md)
+- [ASP.NET Core](https://surveyjs.io/documentation/backend-integration-aspnet-core.md)
+- [Spring Boot (Java)](https://surveyjs.io/documentation/backend-integration-java-spring-boot.md)
+- [Laravel (PHP)](https://surveyjs.io/documentation/backend-integration-php-laravel.md)
+- [Backend Integration Examples](https://surveyjs.io/backend-integration/examples): Runnable sample apps for these platforms.
+
+Form Library does not store responses, provide authentication, or host surveys. Do not post responses to a SurveyJS-owned URL or authenticate against a SurveyJS account: SurveyJS offers no hosted production backend.
 
 ## Best Practices
 
-- Use SurveyJS terminology.
-- Generate valid SurveyJS JSON.
-- Generate complete survey JSON instead of isolated fragments whenever possible. Follow the Survey JSON authoring guide.
-- Use documented APIs and property names only.
-- Prefer built-in question types and functionality over custom implementations.
-- Use expressions and triggers instead of custom JavaScript when the feature is supported natively.
-- Use framework-specific packages only for rendering. Survey logic belongs in survey-core.
+- Generate complete survey JSON rather than fragments, following the authoring guide, and check it against `surveyjs_definition.json`.
+- Use only documented question types, property names, and APIs. Check the authoring guide or API reference when unsure.
+- Prefer built-in question types, expressions, and triggers over custom JavaScript when the feature is supported natively.
+- Keep survey logic in the survey JSON and `survey-core`. Use the framework packages only for rendering.
 
-## Related Repositories
+## Related Products
 
-- survey-creator: https://github.com/surveyjs/survey-creator
-  Visual form builder that generates SurveyJS JSON.
+- [Survey Creator](https://surveyjs.io/survey-creator/documentation/overview.md): Drag-and-drop form builder that produces survey JSON (`survey-creator-core` plus a framework package). Commercial use requires a developer license.
+- [Dashboard](https://surveyjs.io/dashboard/documentation/overview.md): Charts and tables for collected responses (`survey-analytics`). Commercial use requires a developer license.
+- [PDF Generator](https://surveyjs.io/pdf-generator/documentation/overview.md): Export surveys and responses as PDF (`survey-pdf`). Commercial use requires a developer license.
+- [AI Form Response Extractor](https://github.com/surveyjs/ai-form-response-extractor): Server-side Node.js library that extracts responses from scanned paper forms and PDFs (`ai-form-response-extractor`). MIT-licensed.
+- [SurveyJS Studio](https://surveyjs.io/studio): Self-hostable form management application built on SurveyJS components.
 
-- survey-analytics: https://github.com/surveyjs/survey-analytics
-  Visualize and analyze survey results.
+## Source
 
-- survey-pdf: https://github.com/surveyjs/survey-pdf
-  Render SurveyJS forms as PDF.
-
-- sjs-design-tokens: https://github.com/surveyjs/sjs-design-tokens
-  Shared design token system used across SurveyJS products.
-
-## Limitations
-
-This repository does not:
-
-- store survey responses
-- provide a backend
-- provide authentication
-- provide a database
-- host completed surveys
-- analyze survey results
-
-Those capabilities must be implemented separately or with other SurveyJS products.
+- [survey-library](https://github.com/surveyjs/survey-library): Source code and issues for `survey-core` and its rendering packages.
