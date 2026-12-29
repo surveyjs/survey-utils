@@ -23,7 +23,6 @@
     "react-axe-reporter": ["LICENSE"],
     "ai-form-response-extractor": ["LICENSE"],
     "ai-form-response-extractor-demo": ["LICENSE"],
-    "surveyjs-howtos-and-troubleshooting": ["LICENSE"],
     "eslint-surveyjs": ["LICENSE"]
   }
 }
