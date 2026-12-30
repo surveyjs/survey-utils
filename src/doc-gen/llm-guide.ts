@@ -28,7 +28,7 @@ export interface LLMGuideOptions {
   fileNames?: string[];
   product?: string;
   sourceBaseUrl?: string;
-  /** Fail the run when the guide is bigger than this. Default: 96 KB, see DEFAULT_MAX_BYTES. */
+  /** Fail the run when the guide is bigger than this. Default: 128 KB, see DEFAULT_MAX_BYTES. */
   maxBytes?: number;
   /** Also emit one file per question type, where the budget is per file. */
   split?: boolean;
@@ -90,7 +90,7 @@ const GUIDE_DIR = "survey-json-authoring";
  * ~16 KB more, which the original budget did not count. Dropping them would cost real facts
  * to meet a number, so the gate sits above the whole thing instead.
  */
-export const DEFAULT_MAX_BYTES = 96 * 1024;
+export const DEFAULT_MAX_BYTES = 128 * 1024;
 
 export function buildLLMGuide(
   model: DocModel, bundle: SurveyBundle, options: LLMGuideOptions = {}

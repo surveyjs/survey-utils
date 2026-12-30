@@ -167,7 +167,7 @@ ${EMITTERS}
   --source-base-url <url>   Default: https://surveyjs.io
 
   LLM guide options:
-  --max-bytes <n>           Fail when the guide exceeds this. Default: 98304 (96 KB).
+  --max-bytes <n>           Fail when the guide exceeds this. Default: 131072 (128 KB).
   --split                   Also emit one file per question type into <out>/llm-guide/.
   --with-member-links       Member-level API links in the split files. Off by default: ~400
                             links cost 6-10k tokens, and only a reader that can fetch them pays off.
