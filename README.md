@@ -152,7 +152,7 @@ Choose at least one output flag:
 | `--entry <path>` | Use a different source entry; repeat for multiple entries |
 | `--source-base-url <url>` | Base URL for documentation links; defaults to `https://surveyjs.io` |
 | `--check` | Compare generated output with saved files without writing; exit `1` if they differ |
-| `--max-bytes <n>` | Maximum guide size; defaults to 98304 bytes (96 KB) |
+| `--max-bytes <n>` | Maximum guide size; defaults to 131072 bytes (128 KB) |
 | `--split` | Also generate one file per question type in `<out>/llm-guide` |
 | `--with-member-links` | Add member API links to split guide files |
 
