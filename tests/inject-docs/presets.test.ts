@@ -54,6 +54,26 @@ function analyticsRepo(dir: string): string {
   return dir;
 }
 
+/** Survey Creator's layout: the preset editor imports survey-creator-core, its own package, by name. */
+function creatorRepo(dir: string): string {
+  const src = path.join(dir, "packages", "survey-creator-core", "src");
+  write(path.join(dir, "package.json"), JSON.stringify({ name: "survey-creator" }));
+  write(path.join(src, "entries", "index.ts"), "export * from \"../presets\";\n");
+  write(path.join(src, "presets.ts"), "/** A preset. */\nexport interface IPreset { name: string; }\n");
+  write(path.join(src, "ui-preset-editor", "index.ts"), "export * from \"./editor\";\n");
+  write(path.join(src, "ui-preset-editor", "editor.ts"), [
+    "import { IPreset } from \"survey-creator-core\";",
+    "/** The editor. */",
+    "export class UIPresetEditor {",
+    "  /** The preset. */",
+    "  public get preset(): IPreset | undefined { return undefined; }",
+    "}",
+    "export class PresetsManager { }",
+    ""
+  ].join("\n"));
+  return dir;
+}
+
 function topics(): string[] {
   return injectTopicPaths().map((topic) => write(path.join(content, topic), ORIGINAL));
 }
@@ -98,4 +118,15 @@ describe("-site presets refresh the @@inject topics", () => {
     expect(await runPreset("analytics-build", { path: product, out: content })).toBe(0);
     expect(injectMarkdown).not.toHaveBeenCalled();
   });
+});
+
+test("creator-site documents the preset editor, with the types it imports from its own package", async () => {
+  topics();
+  const creator = creatorRepo(path.join(tmp, "survey-creator"));
+  expect(await runPreset("creator-site", { path: creator, out: content })).toBe(0);
+  const read = (file: string) =>
+    JSON.parse(fs.readFileSync(path.join(content, siteDocsDir("creator"), file), "utf8"));
+  // PresetsManager has no doc comment, so it is internal and gets no page.
+  expect(read("classes.json").map((c: any) => c.name)).toEqual(["IPreset", "UIPresetEditor"]);
+  expect(read("pmes.json").find((p: any) => p.name === "preset").type).toEqual("IPreset");
 });

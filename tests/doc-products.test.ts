@@ -2,7 +2,7 @@ import * as fs from "fs";
 import * as os from "os";
 import * as path from "path";
 import {
-  docBundle, docEntries, docOut, docProductNames, docProducts, docRoot, packageName
+  docBundle, docEntries, docOut, docPaths, docProductNames, docProducts, docRoot, packageName
 } from "../src/doc-products";
 import { EntryFileError, ProductRootError, surveyUtilsRoot } from "../src/paths";
 
@@ -50,6 +50,27 @@ test("one product can name several entries: survey-pdf documents pdf.ts and form
   ]);
 });
 
+test("survey-creator documents the UI Preset Editor bundle too, from the repo root and the package", () => {
+  const files = ["src/entries/index.ts", "src/ui-preset-editor/index.ts"];
+  const pkg = fakeRoot("survey-creator-core", files);
+  expect(docEntries("creator", pkg)).toEqual(files.map((file) => path.resolve(pkg, file)));
+
+  const repoFiles = files.map((file) => "packages/survey-creator-core/" + file);
+  const repo = fakeRoot("survey-creator", repoFiles);
+  expect(docEntries("creator", repo)).toEqual(repoFiles.map((file) => path.resolve(repo, file)));
+});
+
+test("survey-creator V2 has no preset editor and is documented from its one entry", () => {
+  const pkg = fakeRoot("survey-creator-core", ["src/entries/index.ts"]);
+  expect(docEntries("creator", pkg)).toEqual([path.resolve(pkg, "src/entries/index.ts")]);
+  expect(docPaths("creator", pkg)).toEqual({});
+
+  const entry = "packages/survey-creator-core/src/entries/index.ts";
+  const repo = fakeRoot("survey-creator", [entry]);
+  expect(docEntries("creator", repo)).toEqual([path.resolve(repo, entry)]);
+  expect(docOut("creator", repo)).toEqual("packages/survey-creator-core/docs");
+});
+
 test("a root is the product's only when its package.json says so, not when a file lines up", () => {
   // survey-utils has a src/index.ts of its own, which is analytics' entry path exactly. Matching
   // on the entry alone documented survey-utils under the analytics name; the package name is what
@@ -80,9 +101,12 @@ test("without --out a product writes the docs of the package it is documented fr
     .toEqual("packages/survey-core/docs");
   expect(docOut("library", fakeRoot("survey-core", ["entries/chunks/model.ts"]))).toEqual("docs");
 
-  expect(docOut("creator", fakeRoot("survey-creator", ["packages/survey-creator-core/src/entries/index.ts"])))
-    .toEqual("packages/survey-creator-core/docs");
-  expect(docOut("creator", fakeRoot("survey-creator-core", ["src/entries/index.ts"]))).toEqual("docs");
+  expect(docOut("creator", fakeRoot("survey-creator", [
+    "packages/survey-creator-core/src/entries/index.ts",
+    "packages/survey-creator-core/src/ui-preset-editor/index.ts"
+  ]))).toEqual("packages/survey-creator-core/docs");
+  expect(docOut("creator", fakeRoot("survey-creator-core", ["src/entries/index.ts", "src/ui-preset-editor/index.ts"])))
+    .toEqual("docs");
 });
 
 test("a product whose repo is the package writes ./docs, and so does a root no layout claims", () => {
@@ -101,7 +125,8 @@ test("without --serializer the bundle is survey-core's own, under whichever root
 });
 
 test("a product with no bundle of its own defaults to none: survey-creator has no Serializer", () => {
-  expect(docBundle("creator", fakeRoot("survey-creator-core", ["src/entries/index.ts"]))).toBeUndefined();
+  expect(docBundle("creator", fakeRoot("survey-creator-core", ["src/entries/index.ts", "src/ui-preset-editor/index.ts"])))
+    .toBeUndefined();
   expect(docBundle("analytics", fakeRoot("survey-analytics", ["src/index.ts"]))).toBeUndefined();
   expect(docBundle("pdf", fakeRoot("survey-pdf", ["src/entries/pdf.ts", "src/entries/forms.ts"])))
     .toBeUndefined();

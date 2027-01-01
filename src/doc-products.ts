@@ -1,5 +1,6 @@
 import * as fs from "fs";
 import * as path from "path";
+import type { CompilerOptions } from "typescript";
 import { EntryFileError, productRoot, requireDir } from "./paths";
 
 /**
@@ -37,6 +38,12 @@ interface DocLayout {
    * default every product would silently inherit.
    */
   bundle?: string;
+  /**
+   * TypeScript `paths` for the packages the entries import by name, relative to that root. The
+   * preset editor imports survey-creator-core, its own package, which is not in node_modules:
+   * without the mapping, unions and inferred types that use its types are documented as `any`.
+   */
+  paths?: { [module: string]: string[] };
 }
 
 export interface DocProduct {
@@ -47,7 +54,8 @@ export interface DocProduct {
   /**
    * Where the product can be documented from, repo root first and the package inside it second:
    * a caller has one or the other in hand -- `--path ../survey-library`, or a script running in
-   * `packages/survey-core` with no `--path` at all -- and both should work.
+   * `packages/survey-core` with no `--path` at all -- and both should work. The first layout whose
+   * entries all exist is used, so a layout with fewer entries goes last.
    */
   layouts: DocLayout[];
 }
@@ -77,6 +85,22 @@ export const docProducts: { [key: string]: DocProduct } = {
     repo: "survey-creator",
     docProduct: "Survey Creator",
     layouts: [
+      {
+        pkg: "survey-creator",
+        // The second entry is the survey-creator-core/ui-preset-editor bundle.
+        entries: [
+          "packages/survey-creator-core/src/entries/index.ts",
+          "packages/survey-creator-core/src/ui-preset-editor/index.ts"
+        ],
+        docs: "packages/survey-creator-core/docs",
+        paths: { "survey-creator-core": ["packages/survey-creator-core/src/entries/index.ts"] }
+      },
+      {
+        pkg: "survey-creator-core",
+        entries: ["src/entries/index.ts", "src/ui-preset-editor/index.ts"],
+        paths: { "survey-creator-core": ["src/entries/index.ts"] }
+      },
+      // Survey Creator V2 has no preset editor, and its build runs creator-build too.
       {
         pkg: "survey-creator",
         entries: ["packages/survey-creator-core/src/entries/index.ts"],
@@ -175,4 +199,10 @@ export function docOut(key: string, root: string): string {
 export function docBundle(key: string, root: string): string | undefined {
   const layout = layoutAt(docProducts[key], root);
   return !!layout ? layout.bundle : undefined;
+}
+
+/** The compiler options that resolve the layout's `paths` at `root`; empty when it has none. */
+export function docPaths(key: string, root: string): CompilerOptions {
+  const layout = layoutAt(docProducts[key], root);
+  return !!layout && !!layout.paths ? { baseUrl: path.resolve(root), paths: layout.paths } : {};
 }

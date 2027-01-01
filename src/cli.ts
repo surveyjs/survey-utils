@@ -11,7 +11,7 @@ import { runCheckUnusedStrings } from "./checkUnusedStrings";
 import { products } from "./loc-lint";
 import { PathError, requireEntryFile } from "./paths";
 import {
-  docBundle, docEntries, docOut, docProductNames, docProducts, docRoot, SERIALIZER_PRODUCT
+  docBundle, docEntries, docOut, docPaths, docProductNames, docProducts, docRoot, SERIALIZER_PRODUCT
 } from "./doc-products";
 import { runTranslate, TranslateUsageError, translateProducts } from "./translate";
 import { fillTokenTables } from "./token-tables";
@@ -668,7 +668,10 @@ function runBundlelessPreset(
     return 0;
   }
 
-  const model = buildModel(entries, { target: ts.ScriptTarget.ES5, module: ts.ModuleKind.CommonJS }, root);
+  const model = buildModel(entries, {
+    target: ts.ScriptTarget.ES5, module: ts.ModuleKind.CommonJS,
+    ...docPaths(presetParts(preset).product, root)
+  }, root);
   if (!model) return 1;
 
   const files: FileMap = {};
@@ -723,7 +726,7 @@ function generateDoc(args: DocArgs): number {
   if (needsModel) {
     if (!!serializer) setJsonObj(serializer);
     const model = buildModel(entries, {
-      target: ts.ScriptTarget.ES5, module: ts.ModuleKind.CommonJS
+      target: ts.ScriptTarget.ES5, module: ts.ModuleKind.CommonJS, ...docPaths(args.product, root)
     }, root);
     if (!model) return 1;
     if (args.json) Object.assign(files, buildDocModelJSON(model, out));
